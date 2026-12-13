@@ -6,21 +6,22 @@
 #include <android/asset_manager_jni.h>
 #include <vulkan/vulkan.h>
 #include <vulkan/vulkan_android.h>
-
-#include "engine/boo.h"
-#include "engine/engine.h"
-#include "engine/log.h"
-#include "engine/platforms/android/android.h"
+#include "boo.h"
+#include "log.h"
+#include "engine.h"
 #include "src/launch.h"
+#include "core/platforms/android/android.h"
 /**
  *  实例
  */
 static JavaVM *g_jvm = nullptr;
 static Engine *_mEngine = nullptr;
-static Android *_mAndroid = nullptr;
 static Launch *_mLaunch = nullptr;
-static ANativeWindow* _mNativeWindow = nullptr;
-static AAssetManager* _mAssetManager = nullptr;
+static Android *_mAndroid = nullptr;
+
+
+
+
 
 
 
@@ -29,12 +30,12 @@ static AAssetManager* _mAssetManager = nullptr;
 // ============================================
 JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved)
 {
-    LOGI("JNI:library loaded");
+    LOGI("[Boo:JNI]::library loaded");
     g_jvm = vm;
     JNIEnv *env;
     if (vm->GetEnv((void **)&env, JNI_VERSION_1_6) != JNI_OK)
     {
-        LOGE("JNI:Failed to get JNI environment");
+        LOGE("[Boo:JNI]::Failed to get JNI environment");
         return JNI_ERR;
     }
 
@@ -46,7 +47,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved)
 // ============================================
 JNIEXPORT void JNI_OnUnload(JavaVM *vm, void *reserved)
 {
-    LOGI("JNI:library unloading...");
+    LOGI("[Boo:JNI]::library unloading...");
     if (_mEngine != nullptr)
     {
         delete _mEngine;
@@ -64,93 +65,86 @@ JNIEXPORT void JNI_OnUnload(JavaVM *vm, void *reserved)
 /**
  * 初始化
  */
-extern "C" JNIEXPORT jboolean JNICALL
-Java_com_booengine_sdk_BooEngineSdk_EngineInit(
-    JNIEnv *env,
-    jclass clazz,
-    jobject surface,
-    jobject assetManager
-    )
+extern "C" JNIEXPORT void JNICALL
+Java_com_booengine_sdk_BooEngineSdk_EngineInit(JNIEnv *env,jclass clazz,jstring name,jobject assetManager,jstring localFilesPath)  //jobject surface,
 {
-    try
-    {
-        _mNativeWindow = ANativeWindow_fromSurface(env, surface);
-        // 将 Java 的 AssetManager 对象转换为 C 的 AAssetManager 指针
-        _mAssetManager = AAssetManager_fromJava(env, assetManager);
-        // 创建引擎实例
-        _mEngine = new Engine();
-        // 创建android 实例
-        _mAndroid = new Android(_mNativeWindow,_mAssetManager);
-        Boo::InitConfig initConfig{};
-        initConfig.designWidth=720;
-        initConfig.designHeight=1280;
-        initConfig.fitMode=Boo::UIDesignFitMode::Width;
-        _mEngine->init(_mAndroid,initConfig);
-        _mLaunch=new Launch();
-        _mLaunch->init();
-        LOGI("JNI:initialized successfully");
-        return JNI_TRUE;
-    }
-    catch (const std::exception &e)
-    {
-        LOGE("JNI:initialized Exception %s", e.what());
-        return JNI_FALSE;
-    }
+    LOGI("[Boo:JNI]::init engine");
+    const char* nameChars = env->GetStringUTFChars(name, nullptr);
+    _mEngine = new Engine(nameChars);
+    //启动器
+    _mLaunch = new Launch();
+    LOGI("[Boo:JNI]::init Android");
+    AAssetManager* _mAssetManager = AAssetManager_fromJava(env, assetManager);
+    const char* localFilePathchars = env->GetStringUTFChars(localFilesPath, nullptr);
+    _mAndroid = new Android(_mAssetManager,localFilePathchars);
+    //初始引擎
+    _mEngine->init(_mAndroid);
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_booengine_sdk_BooEngineSdk_EngineResume(
-        JNIEnv* env,
-        jclass clazz) {
+Java_com_booengine_sdk_BooEngineSdk_EngineSetSurface(JNIEnv *env,jclass clazz,jobject surface){
 
+    if(_mAndroid == nullptr){
+        LOGE("[Boo:JNI]::Engine Android Not Init");
+        return;
+    }
+    LOGI("[Boo:JNI]::Engine Set Surface");
+    ANativeWindow* _mNativeWindow = ANativeWindow_fromSurface(env, surface);
+    _mAndroid->setANativeWindow(_mNativeWindow);
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_booengine_sdk_BooEngineSdk_EnginePause(
-        JNIEnv* env,
-        jclass clazz) {
+Java_com_booengine_sdk_BooEngineSdk_EngineSurfaceResize(JNIEnv* env,jclass clazz) {
+    if (_mAndroid == nullptr){
+        return;
+    }
+    LOGI("[Boo:JNI]::Engine Resize Surface");
+    _mAndroid->updateSize();
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_booengine_sdk_BooEngineSdk_EngineSurfaceTouch(JNIEnv* env,jclass clazz, jint action,jfloat x,jfloat y) {
+    if (_mAndroid == nullptr){
+        return;
+    }
+    _mAndroid->onTouch(action,x,y);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_booengine_sdk_BooEngineSdk_EngineSurfaceDestroy(JNIEnv* env,jclass clazz) {
+    if (_mAndroid == nullptr){
+        return;
+    }
+    LOGI("[Boo:JNI]::Engine Destroy Surface");
+     _mAndroid->destroyANativeWindow();
+}
 
-}
 extern "C" JNIEXPORT void JNICALL
-Java_com_booengine_sdk_BooEngineSdk_EngineResize(
-     JNIEnv* env,
-     jclass clazz,
-     jint width,
-     jint height) {
-     if (_mAndroid != nullptr) {
-         // TODO: 通知引擎窗口大小改变
-         _mAndroid->resize(width,height);
-     }
-}
-extern "C" JNIEXPORT void JNICALL
-Java_com_booengine_sdk_BooEngineSdk_EngineTouch(
-        JNIEnv* env,
-        jclass clazz,
-        jint action,
-        jfloat x,
-        jfloat y) {
-   if (_mAndroid != nullptr) {
-       // TODO: 通知引擎触摸事件
-       _mAndroid->onTouch(action,x,y);
-   }
-}
-extern "C" JNIEXPORT void JNICALL
-Java_com_booengine_sdk_BooEngineSdk_EngineTick(
-        JNIEnv* env,
-        jclass clazz) {
-    if (_mAndroid != nullptr) {
-        // TODO: 通知引擎窗口大小改变
-        _mAndroid->tick();
+Java_com_booengine_sdk_BooEngineSdk_EngineStart(JNIEnv* env,jclass clazz) {
+    if(_mEngine== nullptr||Boo::game== nullptr){
+        LOGE("[Boo:JNI]::Engine Not Init");
+        return;
     }
-    if(_mEngine!= nullptr){
-        _mEngine->tick();
-    }
+    LOGI("[Boo:JNI]::Engine Start");
+    Boo::game->post([](Boo::Game &game) mutable {
+        game.start();
+    });
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_booengine_sdk_BooEngineSdk_EngineDestroy(
-        JNIEnv* env,
-        jclass clazz) {
-    LOGI("JNI:destory");
-    delete _mAndroid;
-    _mAndroid= nullptr;
-    delete _mEngine;
-    _mEngine= nullptr;
+Java_com_booengine_sdk_BooEngineSdk_EngineStop(JNIEnv* env,jclass clazz) {
+    if(_mEngine== nullptr||Boo::game== nullptr){
+        LOGE("[Boo:JNI]::Engine Not Init");
+        return;
+    }
+    LOGI("[Boo:JNI]::Engine Stop");
+    Boo::game->post([](Boo::Game &game) mutable {
+        game.stop();
+    });
+}
+extern "C" JNIEXPORT void JNICALL
+Java_com_booengine_sdk_BooEngineSdk_EngineDestroy(JNIEnv* env,jclass clazz) {
+    if(_mEngine== nullptr||Boo::game== nullptr){
+        LOGE("[Boo:JNI]::Engine Not Init");
+        return;
+    }
+    LOGI("[Boo:JNI]::Engine Stop");
+    Boo::game->post([](Boo::Game &game) mutable {
+        // game.destroy();
+    });
 }

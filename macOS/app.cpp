@@ -2,32 +2,24 @@
 #include "boo.h"
 #include "log.h"
 #include "engine.h"
-#include "platforms/macos/macos.h"
+#include "core/platforms/macos/macos.h"
 #include "src/launch.h"
 
 int main()
 {
-    float mWidth = 414.0f;
-    float mHeight = 730.0f;
-    MacOS *macos = new MacOS(mWidth, mHeight);
-    Boo::InitConfig config{};
-    config.designWidth = 720;
-    config.designHeight = 1280;
-    config.fitMode = Boo::UIDesignFitMode::Width;
-    Engine *engine = new Engine();
-    engine->init(macos, config);
+    // 初始化引擎
+    Engine *engine = new Engine("BooTemplate");
+    // 初始化启动器
     Launch *launch = new Launch();
-    launch->init();
-    while (macos->isRunning())
-    {
-        macos->tick();
-        engine->tick();
-    }
-    delete macos;
-    macos = nullptr;
-    delete engine;
-    engine = nullptr;
-    delete launch;
-    launch = nullptr;
+    // 初始化macOS平台
+    MacOSConfig macosConfig{};
+    macosConfig.title = "BooTemplate";
+    macosConfig.icon = "icon.png";
+    macosConfig.width = 315;
+    macosConfig.height = 700;
+    MacOS *macos = new MacOS(macosConfig);
+    // 绑定平台
+    engine->init(macos);
+    macos->loop();
     return 0;
 }

@@ -1,0 +1,11 @@
+{
+    "BooEngine": "v1.0.1",
+    "AlphaTime": 0.3,
+    "Project": {
+        "name": "BooTemplate",
+        "uiWidth": 1000,
+        "uiHeight": 720,
+        "uiFitMode": 2,
+        "fps": 60
+    }
+}

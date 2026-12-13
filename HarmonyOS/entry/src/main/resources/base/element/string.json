@@ -1,6 +1,10 @@
 {
   "string": [
     {
+      "name": "EntryAbility_name",
+      "value": "孤境守卫"
+    },
+    {
       "name": "module_desc",
       "value": "module description"
     },

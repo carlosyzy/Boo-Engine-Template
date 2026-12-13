@@ -1,9 +1,9 @@
 #pragma once
 
-class Launch {
+class Launch
+{
 public:
     Launch();
     ~Launch();
-    void init();
     void onLaunch();
 };

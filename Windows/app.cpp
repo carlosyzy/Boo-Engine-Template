@@ -1,33 +1,25 @@
 #include <iostream>
 #include "boo.h"
 #include "engine.h"
-#include "platforms/windows/windows.h"
+#include "core/platforms/windows/windows.h"
 #include "src/launch.h"
 
 
 int main()
 {
-    float mWidth = 414.0f;
-    float mHeight = 730.0f;
-    Windows *windows = new Windows(mWidth, mHeight);
-    Boo::InitConfig config{};
-    config.designWidth = 720;
-    config.designHeight = 1280;
-    config.fitMode = Boo::UIDesignFitMode::Width;
-    Engine* engine = new Engine();
-    engine->init(windows, config);
+    // 初始化引擎
+    Engine *engine = new Engine("BooTemplate");
+    // 初始化启动器
     Launch *launch = new Launch();
-    launch->init();
-    while (windows->isRunning())
-	{
-        windows->tick();
-		engine->tick();
-	}
-    delete windows;
-    windows = nullptr;
-    delete engine;
-    engine = nullptr;
-    delete launch;
-    launch = nullptr;
+    // 初始化Windows平台
+    WindowsConfig windowsConfig{};
+    windowsConfig.title = "BooTemplate";
+    windowsConfig.icon = "icon.png";
+    windowsConfig.width = 450;
+    windowsConfig.height = 850;
+    Windows *windows = new Windows(windowsConfig);
+    // 绑定平台
+    engine->init(windows);
+    windows->loop();
     return 0;
 }
