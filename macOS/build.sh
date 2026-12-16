@@ -134,8 +134,20 @@ if [[ -L "$output" ]]; then
     exit 1
 fi
 
+printf '[STEP] Select build configuration\n'
+build_type=''
+while [[ -z "$build_type" ]]; do
+    read -r -p 'Build configuration [1=Debug, 2=Release] (default 1): ' selection || selection=''
+    case "$selection" in
+        ''|1) build_type='Debug' ;;
+        2) build_type='Release' ;;
+        *) printf 'Please enter 1 or 2.\n' >&2 ;;
+    esac
+done
+printf 'Build configuration: %s\n' "$build_type"
+
 printf '[STEP] Configure CMake\n'
-cmake -S . -B build -G 'Unix Makefiles'
+cmake -S . -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE="$build_type"
 
 printf '[STEP] Compile game\n'
 cmake --build build
