@@ -1,6 +1,6 @@
 # Boo-Engine 跨平台模板
 
-把 Boo-Engine 引擎源码放到 `Common/engine/`，并使用 `Project/setting.json`、`Project/icon.png` 和 `Project/assets/` 配置项目。项目资源目录为 `BooTemplate`，桌面可执行目标为 `BEBooTemplate`。
+把 Boo-Engine 引擎源码放到 `Common/engine/`，并把引擎的 `ai` 目录拷贝到 `Common/ai/`，然后使用 `Project/setting.json`、`Project/icon.png` 和 `Project/assets/` 配置项目。项目资源目录为 `BooTemplate`，桌面可执行目标为 `BEBooTemplate`。
 
 | 平台 | 构建入口 | 编译与运行 |
 | --- | --- | --- |
