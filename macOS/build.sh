@@ -135,7 +135,16 @@ if [[ -L "$output" ]]; then
 fi
 
 printf '[STEP] Select build configuration\n'
+# 可选参数：传入 Debug 或 Release 时跳过选择；传入 --no-launch 时编译完成后不启动游戏
 build_type=''
+launch=true
+for argument in "$@"; do
+    case "$argument" in
+        Debug|Release) build_type="$argument" ;;
+        --no-launch) launch=false ;;
+        *) printf 'Unknown argument: %s\nUsage: ./build.sh [Debug|Release] [--no-launch]\n' "$argument" >&2; exit 1 ;;
+    esac
+done
 while [[ -z "$build_type" ]]; do
     read -r -p 'Build configuration [1=Debug, 2=Release] (default 1): ' selection || selection=''
     case "$selection" in
@@ -147,7 +156,9 @@ done
 printf 'Build configuration: %s\n' "$build_type"
 
 printf '[STEP] Configure CMake\n'
-cmake -S . -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE="$build_type"
+# GLFW is built for macOS 15. Avoid inheriting the build host's OS version.
+cmake -S . -B build -G 'Unix Makefiles' -DCMAKE_BUILD_TYPE="$build_type" \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
 
 printf '[STEP] Compile game\n'
 cmake --build build
@@ -196,7 +207,7 @@ copy_runtime_libraries() {
         copy_runtime_libraries "$target"
     done <<< "$imports"
 }
-copy_runtime_libraries "$output/BEBooTemplate"
+copy_runtime_libraries "$output/BEMyDream"
 
 printf '[STEP] Clean previous resources in %s/%s\n' "$output" "$name"
 rm -rf -- "$output/assets"
@@ -231,6 +242,10 @@ if [[ ${copy_items[0]+set} ]]; then
     done
 fi
 
-printf '[STEP] Launch BEBooTemplate\n'
+if [[ "$launch" == false ]]; then
+    exit 0
+fi
+
+printf '[STEP] Launch BEMyDream\n'
 cd build
-exec ./BEBooTemplate
+exec ./BEMyDream

@@ -3,9 +3,13 @@ set -euo pipefail
 
 platform_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 dist="$platform_dir/dist"
-app_name=BEBooTemplate
+app_name=BEMyDream
 identity="${MACOS_SIGN_IDENTITY:--}"
 version="${PACKAGE_VERSION:-1.0.0}"
+
+# 打包必须基于最新的 Release 产物：先完整走一遍 Release 构建（编译并同步资源）
+printf '[STEP] Build Release before packaging\n'
+"$platform_dir/build.sh" Release --no-launch
 
 printf '[STEP] Check build inputs\n'
 build_dir="$platform_dir/build"
@@ -77,6 +81,12 @@ mkdir -p -- "$macos" "$frameworks" "$resources/vulkan"
 cp -p -- "$build_dir/$app_name" "$macos/$app_name"
 rsync -a --8-bit-output --exclude=.DS_Store --out-format='Copied: %n (%b transfer bytes)' \
     -- "$project_dir" "$resources/"
+# Compress only the staged scene copies. Source and development GLBs stay editable.
+for model in "$resources/$name/assets/dream/"*/*.glb; do
+    [[ -f "$model" ]] || continue
+    gzip -n -6 -- "$model"
+    gzip -t -- "$model.gz"
+done
 # The engine resolves its resource and Vulkan loader paths relative to the executable.
 ln -s -- "../Resources/$name" "$macos/$name"
 ln -s -- ../Frameworks "$macos/lib"
@@ -134,6 +144,12 @@ for library in "$frameworks/"*.dylib; do
 done
 rewrite_libraries "$macos/$app_name" ../Frameworks/ ""
 
+# Match the deployment target actually linked into the executable.
+minimum_os="$(otool -l "$macos/$app_name" | awk '$1 == "minos" {print $2}' | sort -u)"
+if [[ ! "$minimum_os" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+    printf 'Cannot determine macOS deployment target from executable.\n' >&2
+    exit 1
+fi
 printf '[STEP] Create app metadata and icon\n'
 sips -z 512 512 "$build_dir/icon.png" --out "$stage/AppIcon.png" >/dev/null
 sips -s format icns "$stage/AppIcon.png" --out "$resources/AppIcon.icns" >/dev/null
@@ -143,13 +159,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key><string>$app_name</string>
-    <key>CFBundleIdentifier</key><string>com.booengine.template</string>
-    <key>CFBundleName</key><string>BooTemplate</string>
-    <key>CFBundleDisplayName</key><string>BooTemplate</string>
+    <key>CFBundleIdentifier</key><string>com.booengine.mydream</string>
+    <key>CFBundleName</key><string>MyDream</string>
+    <key>CFBundleDisplayName</key><string>MyDream</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconFile</key><string>AppIcon.icns</string>
     <key>CFBundleShortVersionString</key><string>$version</string>
     <key>CFBundleVersion</key><string>$version</string>
+    <key>LSMinimumSystemVersion</key><string>$minimum_os</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
@@ -185,3 +202,8 @@ if ! mv -- "$app" "$dist/"; then
     exit 1
 fi
 printf '[DONE] %s\n' "$destination"
+
+archive="$app_name-macOS-$minimum_os-$(lipo -archs "$destination/Contents/MacOS/$app_name").zip"
+ditto -c -k --keepParent --norsrc "$destination" "$stage/$archive"
+mv -f -- "$stage/$archive" "$dist/$archive"
+printf '[DONE] %s/%s\n' "$dist" "$archive"

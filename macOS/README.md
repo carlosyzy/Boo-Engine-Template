@@ -12,6 +12,6 @@
 
 ## 打包便携版
 
-先运行 `./build.sh`，再执行 `./package.sh`。打包脚本从 `build/` 读取可执行文件、`icon.png`、`lib/`、`vulkan/` 和项目名称对应的资源目录，生成 `dist/BEBooTemplate.app`。缺少文件时会输出缺失路径并退出。可以重命名并压缩整个 `dist/`，玩家解压后双击 `.app`。
+在 `macOS/` 下执行 `./package.sh`，脚本会先自动完成一遍 Release 构建（编译并同步资源到 `build/`），再从 `build/` 读取可执行文件、`icon.png`、`lib/`、`vulkan/` 和项目名称对应的资源目录，生成 `dist/BEBooTemplate.app`。任何一步失败都会停止打包。可以重命名并压缩整个 `dist/`，玩家解压后双击 `.app`。
 
 默认使用临时签名（ad hoc），适用于本机验证。对外分发时可通过 `MACOS_SIGN_IDENTITY` 指定 Developer ID Application 签名身份，再完成 Apple 公证后发布。
